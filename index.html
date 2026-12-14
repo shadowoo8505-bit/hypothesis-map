@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>가설 지도 이터레이션</title>
+<style>
+:root{--ink:#1F2233;--sub:#6b6b6b;--line:#e3e0d8;--bg:#F7F6F2;--ok:#2E8B57;--half:#C98A0B}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{max-width:1240px;margin:0 auto;padding:28px 20px 8px}
+main>*{min-width:0}
+.imap{--im-bg:transparent}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+.lead{margin:0;color:var(--sub);font-size:15px;line-height:1.6;max-width:760px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 0;padding:0;list-style:none;font-size:13px}
+.steps li{background:#fff;border:1px solid var(--line);border-radius:2px;padding:6px 10px}
+.steps b{color:#1F3864}
+main{max-width:1240px;margin:0 auto;padding:8px 20px 40px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.bar{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:2px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.bar button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:2px;min-width:40px;min-height:36px;cursor:pointer}
+.bar button:focus-visible,input[type=range]:focus-visible,#imSvg .node:focus-visible{outline:2px solid #1F3864;outline-offset:2px}
+.nav{display:flex;gap:6px}
+input[type=range]{width:100%;accent-color:#1F3864}
+.revname{font-weight:700;font-size:16px;white-space:nowrap}
+.revname small{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
+.bar>*{min-width:0}
+@media (max-width:640px){.bar{grid-template-columns:1fr}.ticks{display:none}.revname{order:-1}}
+.ticks{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:-6px}
+.mapbox{background:#fff;border:1px solid var(--line);border-radius:2px;padding:6px}
+#imSvg{width:100%;height:auto;display:block}
+#imSvg .node.isnew .ring{stroke-width:5;filter:drop-shadow(0 0 4px rgba(192,0,0,.45))}
+#imSvg .labnew{fill:#C00000;font-weight:700}
+#imSvg .node.dim{opacity:.18}
+aside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:2px;padding:14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.nums b{display:block;font-size:22px}
+.nums span{font-size:12px;color:var(--sub)}
+.nums .d{font-size:11px;color:#C00000;display:block;min-height:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:2px;padding:4px 8px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chg{font-size:13px;margin:6px 0 0;padding:0;list-style:none}
+.chg li{padding:3px 0;border-top:1px dashed var(--line)}
+.muted{color:var(--sub);font-size:13px}
+.st{font-size:11px;border-radius:2px;padding:1px 6px;white-space:nowrap;border:1px solid}
+.st.ok{color:#fff;background:var(--ok);border-color:var(--ok)} .st.half{color:#7a5300;background:#FCEFD2;border-color:#F2C46B} .st.none{color:var(--sub);background:#fff;border-color:var(--line)}
+.qs{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.5}
+.qs li{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+.tl{display:flex;gap:2px;margin:8px 0 2px;flex-wrap:wrap}
+.tl span{width:12px;height:12px;border-radius:2px;background:#eee}
+.tl .s0{background:#d9d9d9}.tl .s1{background:#F2B134}.tl .s2{background:var(--ok)}.tl .cur{outline:2px solid #1F3864}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:12px;color:var(--sub);margin-top:8px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.dot{width:14px;height:14px;border-radius:50%;border:2.5px solid #3a4fb5;display:inline-block;position:relative}
+.dot.h::after{content:"";position:absolute;inset:2px;border-radius:50%;background:#3a4fb5}
+.dot.f{background:#3a4fb5}
+.dia{width:11px;height:11px;background:#A16207;transform:rotate(45deg);display:inline-block}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--sub)}
+.imap { --im-bg: transparent; --im-panel: #fff; --im-fg: var(--ink); --im-muted: var(--sub); --im-line: var(--line); --im-soft: #EFEDE8;
+  --k0: #3a4fb5; --k1: #12766a; --k2: #b0502a; --k3: #7a4a8f; --dd: #A16207; color: var(--im-fg); }
+.imap .t-k0 { color: var(--k0); } .imap .t-k1 { color: var(--k1); } .imap .t-k2 { color: var(--k2); } .imap .t-k3 { color: var(--k3); } .imap .t-dd { color: var(--dd); }
+.imap .b-k0 { background: var(--k0); } .imap .b-k1 { background: var(--k1); } .imap .b-k2 { background: var(--k2); } .imap .b-k3 { background: var(--k3); } .imap .b-dd { background: var(--dd); }
+#imSvg text { font-family: inherit; fill: var(--im-fg); }
+#imSvg .wedge { opacity: .055; }
+#imSvg .guide { fill: none; stroke: var(--im-line); stroke-width: 1; stroke-dasharray: 2 6; }
+#imSvg .split { stroke: var(--im-line); stroke-width: 1; }
+#imSvg .gl { font-size: 12px; fill: var(--im-muted); }
+#imSvg .gsplit { stroke: var(--im-muted); stroke-width: 1.2; stroke-dasharray: 7 6; opacity: .55; }
+#imSvg .gname { font-size: 15px; font-weight: 700; text-anchor: middle; opacity: .85; }
+#imSvg .axt { font-size: 25px; font-weight: 700; }
+#imSvg .axs { font-size: 15px; fill: var(--im-muted); }
+#imSvg .edge { stroke: var(--im-muted); stroke-width: 1.1; opacity: .28; transition: opacity .25s; }
+#imSvg .edge.rel { stroke-dasharray: 3 6; }
+#imSvg .edge.dec { opacity: 0; }
+#imSvg .node { cursor: pointer; transition: opacity .25s; outline: none; }
+#imSvg .node .ring { fill: var(--im-panel); stroke-width: 2.6; }
+#imSvg .node .lab { font-size: 17px; text-anchor: middle; paint-order: stroke; stroke: var(--im-panel); stroke-width: 5px; stroke-linejoin: round; }
+#imSvg .node.i5 .lab { font-weight: 700; } #imSvg .node.i4 .lab { font-weight: 600; }
+#imSvg .node .ck { font-size: 15px; text-anchor: middle; fill: var(--im-panel); font-weight: 700; }
+#imSvg .node:focus-visible .ring { stroke-width: 4.5; }
+#imSvg .node.sel .ring { stroke-width: 5.5; }
+#imSvg.has-sel .node { opacity: .22; } #imSvg.has-sel .node.on { opacity: 1; }
+#imSvg.has-sel .edge { opacity: .06; } #imSvg.has-sel .edge.on { opacity: .95; stroke: var(--im-fg); stroke-width: 1.8; }
+#imSvg .s-k0 { stroke: var(--k0); } #imSvg .s-k1 { stroke: var(--k1); } #imSvg .s-k2 { stroke: var(--k2); } #imSvg .s-k3 { stroke: var(--k3); } #imSvg .s-dd { stroke: var(--dd); }
+#imSvg .f-k0 { fill: var(--k0); } #imSvg .f-k1 { fill: var(--k1); } #imSvg .f-k2 { fill: var(--k2); } #imSvg .f-k3 { fill: var(--k3); } #imSvg .node .f-dd { fill: var(--dd); }
+#imSvg text.t-k0 { fill: var(--k0); } #imSvg text.t-k1 { fill: var(--k1); } #imSvg text.t-k2 { fill: var(--k2); } #imSvg text.t-k3 { fill: var(--k3); }
+#imSvg .ctr { font-size: 14px; text-anchor: middle; fill: var(--im-muted); }
+@media (prefers-reduced-motion: reduce) { .imap *, #imSvg * { transition: none !important; } }
+.imap { --im-pos: #3F6212; --im-neg: #B91C1C; }
+.iscond { font-style: normal; color: var(--k0); font-weight: 600; }
+#imSvg .labnew { fill: #b5622a; font-weight: 700; font-size: 12px; }
+#imSvg .node.isnew .ring { stroke-dasharray: 4 3; }
+</style></head>
+<body class="imap">
+<header>
+<h1>가설 지도 이터레이션</h1>
+<p class="lead">확인할 가설을 주제(원)로 적고, 같이 확인할 주제를 점선으로 이었습니다. 인터뷰 답이 올 때마다 원을 채우고 새 주제와 질문을 더했습니다. 아래 막대로 판을 넘기면 지도가 어떻게 자랐는지 볼 수 있습니다.</p>
+<ol class="steps"><li><b>① 지도</b> 가설을 주제로</li><li><b>② 대상</b> 빈 칸을 보고 물을 사람을 정함</li><li><b>③ 인터뷰</b> 겪은 일과 숫자를 물음</li><li><b>④ 판정</b> 질문마다 확인·부분·아직</li><li><b>⑤ 새 가설</b> 답에서 나온 주제를 더하고 다시 ①로</li></ol>
+</header>
+<main>
+<div class="bar" role="group" aria-label="판 넘기기">
+  <div class="nav"><button id="prev" aria-label="앞 판">◀</button><button id="play" aria-label="처음부터 재생">▶ 재생</button><button id="next" aria-label="다음 판">▶</button></div>
+  <input id="rev" type="range" min="0" value="0" aria-label="판 번호">
+  <div class="revname" id="revname" aria-live="polite"></div>
+  <div class="ticks" id="ticks" aria-hidden="true"></div>
+</div>
+<div>
+  <div class="mapbox"><svg id="imSvg" role="img" aria-label="가설 지도"></svg></div>
+  <div class="legend"><span><i class="dot"></i>아직 확인 못 함</span><span><i class="dot h"></i>부분 확인</span><span><i class="dot f"></i>확인됨 (✓)</span><span><i class="dia"></i>가운데: 이 답들로 정할 것</span><span>원 크기 = 중요도 · 빨간 테 = 이 판에서 새로 생긴 주제</span></div>
+</div>
+<aside>
+  <section class="card"><h2>이 판의 숫자</h2><div class="nums" id="nums"></div></section>
+  <section class="card"><h2>이 판에서 바뀐 것</h2><div id="chg"></div></section>
+  <section class="card" id="topic"><h2>주제를 눌러 보세요</h2><p class="muted">원을 누르면 그 주제로 확인하려던 질문과, 판마다 어디까지 확인됐는지가 나옵니다.</p></section>
+</aside>
+</main>
+<footer>응답자의 이름과 답의 내용은 싣지 않았습니다. 주제, 질문, 확인 정도만 보여 줍니다. 지도는 2026-12-02 ~ 12-14 동안 고친 판을 그대로 다시 그린 것입니다.</footer>
+<script src="data.js"></script>
+<script>
+(function(){
+const ST3 = ['확인됨', '부분', '안 됨'];
+const stOf = (v) => (ST3.includes(v) ? v : '안 됨');
+const mstOf = (t) => (t.must || []).map((_, i) => stOf((t.mst || [])[i]));
+const D = { esc: (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) };
+const IM = {};
+const isScript = () => false;
+const decWhen = () => '';
+const ID_RE = /^[a-z0-9]{1,8}$/, AX_RE = /^[a-z]$/, KEY_RE = /^[a-z0-9]{1,8}:[mx]:[0-9]{1,2}$/;
+const arr = (v) => (Array.isArray(v) ? v : []);
+const str = (v, n) => (v == null || typeof v === 'object' ? '' : String(v)).trim().slice(0, n);
+const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const h = (s) => D.esc(s);
+function imNorm(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const axes = [], axOf = {};
+  arr(raw.axes).forEach((a) => {
+    if (!a || typeof a !== 'object' || axes.length >= 4) return;
+    const id = str(a.id, 2); if (!AX_RE.test(id) || axOf[id]) return;
+    axOf[id] = { id, k: axes.length, name: str(a.name, 40) || id, sub: str(a.sub, 60), who: str(a.who, 120), to: str(a.to, 200), rule: str(a.rule, 400) };
+    axes.push(axOf[id]);
+  });
+  if (!axes.length) return null;
+  const byId = {}, decisions = [], topics = [];
+  arr(raw.decisions).forEach((d) => {
+    if (!d || typeof d !== 'object' || decisions.length >= 8) return;
+    const id = str(d.id, 9); if (!ID_RE.test(id) || byId[id]) return;
+    const t = str(d.t, 30) || id;
+    byId[id] = { id, isDec: true, t, full: str(d.full, 120) || t, why: str(d.why, 600) }; decisions.push(byId[id]);
+  });
+  arr(raw.topics).forEach((n) => {
+    if (!n || typeof n !== 'object' || topics.length >= 80) return;
+    const id = str(n.id, 9), ax = str(n.ax, 2); if (!ID_RE.test(id) || byId[id] || !axOf[ax]) return;
+    const t = str(n.t, 30) || id, imp = Math.min(5, Math.max(1, Math.round(Number(n.imp)) || 3));
+    const must = arr(n.must).map((q) => str(q, 400)).filter(Boolean).slice(0, 99);   // 체크 칸 번호는 두 자리까지 (SQL 의 규칙)
+    const more = arr(n.more).map((q) => (Array.isArray(q) ? [str(q[0], 400), str(q[1], 9)] : [str(q, 400), ''])).filter((q) => q[0]).slice(0, 99);
+    const since = Math.round(Number(n.since));
+    byId[id] = { id, ax, imp, t, full: str(n.full, 120) || t, why: str(n.why, 600), who: str(n.who, 120), to: str(n.to, 200), must, more,
+      dec: arr(n.dec).map((x) => str(x, 9)), rel: arr(n.rel).map((x) => str(x, 9)),
+      grp: str(n.grp, 16), st: stOf(n.st), mst: mstOf({ must, mst: n.mst }), gap: str(n.gap, 300), since: since > 0 ? since : 0, src: str(n.src, 80),   // 확인 상태 (SQL 034, interview_diff.js)
+      ev: arr(n.ev).filter((e) => e && typeof e === 'object').slice(0, 8).map((e) => ({ r: Math.round(Number(e.r)) || 0, by: str(e.by, 60), t: str(e.t, 300) })).filter((e) => e.t),
+      qNew: arr(n.qAdded).filter((x) => x && typeof x === 'object').map((x) => ({ q: str(x.q, 400), r: Math.round(Number(x.r)) || 0 })) };
+    topics.push(byId[id]);
+  });
+  topics.forEach((n) => {
+    n.dec = [...new Set(n.dec)].filter((x) => ID_RE.test(x) && byId[x] && byId[x].isDec);
+    n.rel = [...new Set(n.rel)].filter((x) => ID_RE.test(x) && x !== n.id && byId[x] && !byId[x].isDec);
+    n.more.forEach((q) => { if (!(ID_RE.test(q[1]) && byId[q[1]] && q[1] !== n.id)) q[1] = ''; });
+  });
+  topics.forEach((n) => n.rel.slice().forEach((r) => { if (!byId[r].rel.includes(n.id)) byId[r].rel.push(n.id); }));   // 이어짐은 양쪽으로
+  const M = { title: str(raw.title, 100), lead: str(raw.lead, 400), decideBy: str(raw.decideBy, 12), axes, axOf, decisions, topics, byId };
+  imLayout(M);
+  return M;
+}
+const RAD = { 5: 23, 4: 19, 3: 15, 2: 12, 1: 10 };
+const IM_GROUPS = {
+  c: [['결심·돈·일정', ['c1', 'c6', 'c7', 'c9', 'c24']], ['업체 고르기', ['c2', 'c3', 'c4', 'c17', 'c18', 'c25', 'c26']],
+    ['맡기는 방식', ['c20', 'c27', 'c28', 'c29', 'c23']], ['설계·자재 값', ['c5', 'c21', 'c16', 'c13', 'c19']], ['생활 맞춤 방', ['c30', 'c31']],
+    ['살아 보니', ['c8', 'c10', 'c11', 'c12', 'c14', 'c15', 'c22']]],
+  m: [['집과 수요', ['m1', 'm2', 'm3']], ['사는 사람', ['m5', 'm4', 'm9']], ['업계', ['m6', 'm7', 'm8', 'm12']], ['사무실', ['m10', 'm11']]],
+  f: [['하자·측정', ['f2', 'f10']], ['팀과 현장', ['f5', 'f6', 'f1']], ['값과 날', ['f3', 'f4']], ['자재·규정', ['f7', 'f8', 'f9']], ['주방 직접 시공', ['f11', 'f12']]],
+  e: [['대표 경력', ['e1', 'e2', 'e3']], ['경력을 집으로', ['e4', 'e5']]],
+};
+const ROW0 = 168, ROW_STEP = 80, ROWS = 5, EDGE = 520;
+const rad = (deg) => deg * Math.PI / 180;
+const r1 = (v) => Math.round(v * 10) / 10;
+const P = (r, deg) => [r1(r * Math.cos(rad(deg))), r1(r * Math.sin(rad(deg)))];
+function imGroupsOf(M, a) {
+  const mine = M.topics.filter((t) => t.ax === a.id), order = [], by = {};
+  const add = (name, t) => { if (!by[name]) { by[name] = []; order.push(name); } by[name].push(t); };
+  const def = {}; (IM_GROUPS[a.id] || []).forEach(([name, ids], gi) => ids.forEach((id) => { def[id] = [name, gi]; }));
+  (IM_GROUPS[a.id] || []).forEach(([name]) => { if (mine.some((t) => (t.grp || (def[t.id] || [])[0]) === name)) { by[name] = []; order.push(name); } });
+  mine.forEach((t) => add(t.grp || (def[t.id] || ['그 밖'])[0], t));
+  return order.filter((name) => by[name].length).map((name) => ({ name, list: by[name] }));
+}
+function imLayout(M) {
+  const n = M.axes.length;
+  const w = M.axes.map((a) => Math.max(14, M.topics.filter((t) => t.ax === a.id).length + 4)), tot = w.reduce((x, y) => x + y, 0);
+  let at = -90 - (n === 1 ? 180 : 180 * w[0] / tot);   // 첫 축(고객)이 위 가운데에 오게
+  M.axes.forEach((a, i) => { a.a0 = at; at += 360 * w[i] / tot; a.a1 = at; a.ang = (a.a0 + a.a1) / 2; });
+  M.axes.forEach((a) => {
+    const G = imGroupsOf(M, a), gw = G.map((g) => g.list.length + 1), gt = gw.reduce((x, y) => x + y, 0) || 1;
+    let b = a.a0; a.groups = [];
+    G.forEach((g, gi) => {
+      const g0 = b, g1 = b + (a.a1 - a.a0) * gw[gi] / gt; b = g1;
+      a.groups.push({ name: g.name, a0: g0, a1: g1 });
+      const list = g.list.slice().sort((x, y) => y.imp - x.imp), pin = Math.min(3, (g1 - g0) * 0.08), pa = gi === 0 ? Math.min(6, (g1 - g0) * 0.15) : pin, pb = gi === G.length - 1 ? Math.min(6, (g1 - g0) * 0.15) : pin;   // 축 경계 쪽은 더 띄운다
+      const pad = pin, s0 = g0 + pa, span = g1 - g0 - pa - pb;
+      let minW = 150, rows;
+      for (;;) {   // 글자 폭(minW)만큼 줄마다 자리를 세어, 다 들어갈 때까지 폭을 줄인다
+        rows = []; let left = list.length;
+        for (let k = 0; k < ROWS && left > 0; k++) {   // 한 자리도 안 나오는 좁은 줄은 이웃 묶음과 엇갈려(짝·홀) 한 줄 걸러 쓴다
+          const r = ROW0 + k * ROW_STEP, fit = Math.floor(rad(span) * r / minW), cap = fit || ((k + gi) % 2 === 0 ? 1 : 0), take = Math.min(cap, left);
+          if (take) { rows.push({ r, take }); left -= take; }
+        }
+        if (!left || minW <= 70) { if (left) { if (rows.length) rows[rows.length - 1].take += left; else rows.push({ r: ROW0, take: left }); } break; }
+        minW -= 15;
+      }
+      let i = 0;
+      rows.forEach((row, k) => {
+        for (let j = 0; j < row.take; j++, i++) {
+          const t = list[i], f = row.take > 1 ? (k % 2 ? 0.7 : 0.3) : 0.5, ang = s0 + (j + f) * span / row.take;   // 짝·홀 줄을 엇갈려 위 줄 글자가 아래 줄 원 사이로 가게
+          [t.x, t.y] = P(row.r, ang); t.r = RAD[t.imp]; t.pr = row.r; t.pa = ang; t.g0 = s0; t.g1 = s0 + span;
+        }
+      });
+    });
+  });
+  imUnclash(M.topics);
+  const m = M.decisions.length;
+  M.decisions.forEach((d, i) => { [d.x, d.y] = P(84, -90 + i * 360 / Math.max(1, m)); d.r = 15; });
+}
+/* 남은 겹침 풀기: 이름표(원 아래 글자)가 다른 원이나 이름표를 덮으면, 덜 중요한 쪽을 자기 묶음 안에서 조금씩 옮겨 본다
+   (같은 줄에서 좌우로, 안 되면 한 줄 바깥). 글자 폭은 어림 (17px 글자 하나에 16.5) */
+function imUnclash(T) {
+  const lab = (t) => { const w = [...t.t].length * 16.5 + 6; return { x0: t.x - w / 2, x1: t.x + w / 2, y0: t.y + t.r + 3, y1: t.y + t.r + 23 }; };
+  const hitBox = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 3 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 2;
+  const hitCirc = (a, t) => { const cx = Math.max(a.x0, Math.min(t.x, a.x1)), cy = Math.max(a.y0, Math.min(t.y, a.y1)); return Math.hypot(cx - t.x, cy - t.y) < t.r + 2; };
+  const clash = (t) => T.some((o) => o !== t && (Math.hypot(o.x - t.x, o.y - t.y) < o.r + t.r + 6 || hitBox(lab(t), lab(o)) || hitCirc(lab(t), o) || hitCirc(lab(o), t)));
+  const order = T.slice().sort((a, b) => a.imp - b.imp);   // 덜 중요한 것부터 옮긴다
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    order.forEach((t) => {
+      if (t.pr == null || !clash(t)) return;
+      const r0 = t.pr, a0 = t.pa, x0 = t.x, y0 = t.y;
+      const tries = [];
+      for (const dr of [0, 40, -40, 80]) for (let k = 1; k <= 8; k++) for (const sg of [1, -1]) tries.push([r0 + dr, a0 + sg * k * 1.5]);
+      for (const [r, a] of tries) {
+        if (r < 150 || r > 500 || a < t.g0 || a > t.g1) continue;
+        [t.x, t.y] = P(r, a);
+        if (!clash(t)) { t.pr = r; t.pa = a; moved = true; return; }
+      }
+      t.x = x0; t.y = y0;   // 마땅한 자리가 없으면 그대로
+    });
+    if (!moved) break;
+  }
+}
+/* 축 제목 자리: 위·아래는 가운데, 옆은 세로로 눕혀 바깥에, 비스듬하면 그쪽 모서리 (소묶음 이름이 원 바로 바깥에 오므로 조금 더 밖) */
+function imAxTitle(a) {
+  const c = Math.cos(rad(a.ang)), s = Math.sin(rad(a.ang));
+  if (Math.abs(c) < 0.35) return { x: 0, y: s < 0 ? -600 : 590, anc: 'middle' };
+  if (Math.abs(s) < 0.35) return { x: c > 0 ? 582 : -582, y: 0, anc: 'middle', rot: c > 0 ? 90 : -90 };
+  return { x: c > 0 ? 560 : -560, y: s > 0 ? 548 : -572, anc: c > 0 ? 'end' : 'start' };
+}
+const isMasterView = () => !!IM.row && !isScript(IM.row) && IM.row.rev != null;
+const ST_W = { '확인됨': 1, '부분': 0.5, '안 됨': 0 }, ST_CLS = { '확인됨': 'ok', '부분': 'half', '안 됨': 'none' };
+const stTag = (s) => '<span class="imst ' + ST_CLS[stOf(s)] + '">' + h(stOf(s)) + '</span>';
+const doneOf = (n) => (isMasterView() ? n.mst.filter((s) => s === '확인됨').length : n.must.filter((_, i) => IM.checks[n.id + ':m:' + i]).length);
+const prog = (n) => (isMasterView() ? ST_W[n.st] : n.must.length ? doneOf(n) / n.must.length : 0);
+const isNew = (n) => isMasterView() && !!n.since && n.since === IM.curRev;   // 지금 보는 판에서 더해진 주제
+/* ---------- 지도 그리기 (원래 지도의 draw) ---------- */
+function imSvgHtml() {
+  const M = IM.M, n = M.axes.length;
+  let s = '';
+  M.axes.forEach((a) => {
+    if (n === 1) { s += '<circle class="wedge f-k0" r="' + EDGE + '"/>'; return; }
+    const [x1, y1] = P(EDGE, a.a0), [x2, y2] = P(EDGE, a.a1);
+    s += '<path class="wedge f-k' + a.k + '" d="M0 0L' + x1 + ' ' + y1 + 'A' + EDGE + ' ' + EDGE + ' 0 ' + (a.a1 - a.a0 > 180 ? 1 : 0) + ' 1 ' + x2 + ' ' + y2 + 'Z"/>';
+  });
+  if (n > 1) M.axes.forEach((a) => { const [x, y] = P(EDGE, a.a1); s += '<line class="split" x1="0" y1="0" x2="' + x + '" y2="' + y + '"/>'; });
+  M.axes.forEach((a) => (a.groups || []).forEach((g, gi) => {   // 소묶음: 축 안의 점선 경계와 원 바로 바깥의 이름
+    if (gi > 0) { const [x1, y1] = P(140, g.a0), [x2, y2] = P(EDGE, g.a0); s += '<line class="gsplit" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>'; }
+    if (a.groups.length < 2 && g.name === '그 밖') return;
+    const mid = (g.a0 + g.a1) / 2, [x, y] = P(EDGE + 14, mid), down = Math.sin(rad(mid)) > 0, rot = r1(mid + (down ? -90 : 90));
+    s += '<text class="gname t-k' + a.k + '" x="' + x + '" y="' + y + '" transform="rotate(' + rot + ' ' + x + ' ' + y + ')" dominant-baseline="' + (down ? 'hanging' : 'auto') + '">' + h(cut(g.name, 10)) + '</text>';
+  }));
+  M.axes.forEach((a) => {
+    const p = imAxTitle(a);
+    s += '<g transform="translate(' + p.x + ' ' + p.y + ')' + (p.rot ? ' rotate(' + p.rot + ')' : '') + '" text-anchor="' + p.anc + '"><text class="axt t-k' + a.k + '">' + h(cut(a.name + (a.sub ? ' · ' + a.sub : ''), 20)) + '</text>'
+      + (a.who ? '<text class="axs" y="24">' + h(cut(a.who, 28)) + '</text>' : '') + '</g>';
+  });
+  const seen = {};
+  M.topics.forEach((t) => {
+    t.rel.forEach((r) => { const key = [t.id, r].sort().join('-'); if (seen[key]) return; seen[key] = 1; const o = M.byId[r]; s += '<line class="edge rel" data-a="' + t.id + '" data-b="' + r + '" x1="' + t.x + '" y1="' + t.y + '" x2="' + o.x + '" y2="' + o.y + '"/>'; });
+    t.dec.forEach((d) => { const o = M.byId[d]; s += '<line class="edge dec" data-a="' + t.id + '" data-b="' + d + '" x1="' + t.x + '" y1="' + t.y + '" x2="' + o.x + '" y2="' + o.y + '"/>'; });
+  });
+  M.decisions.forEach((d) => {
+    s += '<g class="node i5" data-id="' + d.id + '" tabindex="0" role="button" aria-label="' + h('정할 것: ' + d.full) + '"><rect class="ring s-dd f-dd" x="' + r1(d.x - d.r) + '" y="' + r1(d.y - d.r) + '" width="' + d.r * 2 + '" height="' + d.r * 2 + '" rx="3" transform="rotate(45 ' + d.x + ' ' + d.y + ')"/>'
+      + '<text class="lab" x="' + d.x + '" y="' + r1(d.y + d.r + 24) + '" style="font-size:15px">' + h(d.t) + '</text></g>';
+  });
+  if (M.decisions.length) s += M.decideBy ? '<text class="ctr" x="0" y="-4">' + h(M.decideBy) + '</text><text class="ctr" x="0" y="14">정할 것</text>' : '<text class="ctr" x="0" y="5">정할 것</text>';
+  M.topics.forEach((t) => {
+    const p = prog(t), a = M.axOf[t.ax];
+    s += '<g class="node i' + t.imp + (isNew(t) ? ' isnew' : '') + '" data-id="' + t.id + '" tabindex="0" role="button" aria-label="' + h(a.name + ': ' + t.full + ', 중요도 ' + t.imp + (isMasterView() ? ', ' + t.st : '') + (isNew(t) ? ', 이 판에서 새로 더함' : '')) + '">'
+      + '<circle class="ring s-k' + a.k + '" cx="' + t.x + '" cy="' + t.y + '" r="' + t.r + '"/><circle class="fill f-k' + a.k + '" cx="' + t.x + '" cy="' + t.y + '" r="' + r1((t.r - 2) * Math.sqrt(p)) + '"/>'
+      + (p === 1 ? '<text class="ck" x="' + t.x + '" y="' + r1(t.y + 5) + '">✓</text>' : '') + '<text class="lab" x="' + t.x + '" y="' + r1(t.y + t.r + 20) + '">' + h(t.t) + (isNew(t) ? '<tspan class="labnew"> 새</tspan>' : '') + '</text></g>';
+  });
+  return s;
+}
+const imViewBox = () => { const side = IM.M.axes.some((a) => imAxTitle(a).rot), w = side ? 614 : 586; return -w + ' -634 ' + w * 2 + ' 1270'; };
+const DATA = window.MAPDATA, S = DATA.S, R = DATA.R;
+const NAME = ['안 됨', '부분', '확인됨'];
+const first = {};
+R.forEach((r) => r.topics.forEach((t) => { if (!(t.id in first)) first[t.id] = r.rev; }));
+function raw(i) {
+  const r = R[i];
+  return { title: r.title, axes: r.axes, decisions: r.decisions,
+    topics: r.topics.map((t) => ({ grp: ({ c32: '결심·돈·일정' })[t.id] || '', id: t.id, ax: t.ax, imp: t.imp, t: t.t, full: t.full, st: t.st, rel: t.rel, dec: t.dec, since: first[t.id],
+      must: t.must.map((k) => S[k]), mst: [...t.mst].map((c) => NAME[+c] || '안 됨') })) };
+}
+const M = R.map((_, i) => imNorm(raw(i)));
+const stats = (i) => { const T = R[i].topics; let q = 0, ok = 0, h = 0; T.forEach((t) => { q += t.mst.length; ok += (t.mst.match(/2/g) || []).length; h += (t.mst.match(/1/g) || []).length; }); return { n: T.length, q, ok, h }; };
+const svg = document.getElementById('imSvg'), rng = document.getElementById('rev');
+rng.max = R.length - 1;
+document.getElementById('ticks').innerHTML = R.filter((r, i) => i === 0 || r.at.slice(5, 10) !== R[i - 1].at.slice(5, 10)).map((r) => '<span>' + (+r.at.slice(5, 7)) + '/' + (+r.at.slice(8, 10)) + '</span>').join('');
+let cur = R.length - 1, sel = null, timer = null;
+const axName = (m, id) => (m.axOf[id] || {}).name || id;
+function draw() {
+  const r = R[cur], m = M[cur];
+  IM.M = m; IM.row = { rev: r.rev }; IM.curRev = r.rev;
+  svg.setAttribute('viewBox', imViewBox()); svg.innerHTML = imSvgHtml();
+  rng.value = cur;
+  const d = r.at.slice(5, 10).replace('-', '/');
+  document.getElementById('revname').innerHTML = r.rev + '판 <small>' + d + ' · ' + (r.why === '처음 계획' ? '처음 계획' : D.esc(r.why) + '로 고침') + '</small>';
+  const a = stats(cur), b = cur ? stats(cur - 1) : null;
+  const cell = (k, lab) => '<div><b>' + a[k] + '</b><span>' + lab + '</span><span class="d">' + (b && a[k] !== b[k] ? (a[k] > b[k] ? '+' : '') + (a[k] - b[k]) : '') + '</span></div>';
+  document.getElementById('nums').innerHTML = cell('n', '주제') + cell('q', '질문') + cell('ok', '확인') + cell('h', '부분');
+  let html = '';
+  if (!cur) html = '<p class="muted">처음 세운 계획입니다. 축 ' + m.axes.length + '개, 주제 ' + a.n + '개, 질문 ' + a.q + '개로 시작했습니다.</p>';
+  else {
+    const P = {}; R[cur - 1].topics.forEach((t) => { P[t.id] = t; });
+    const added = r.topics.filter((t) => !P[t.id]);
+    const moved = r.topics.filter((t) => P[t.id] && P[t.id].st !== t.st);
+    const qadd = r.topics.reduce((s, t) => s + Math.max(0, t.mst.length - (P[t.id] ? P[t.id].mst.length : 0)), 0);
+    const newAx = m.axes.filter((x) => !R[cur - 1].axes.some((y) => y.id === x.id));
+    if (newAx.length) html += '<p class="muted">새 축: ' + newAx.map((x) => '<b>' + D.esc(x.name) + '</b>').join(', ') + '</p>';
+    if (added.length) html += '<p class="muted">새 주제 ' + added.length + '개</p><div class="chips">' + added.map(chip).join('') + '</div>';
+    if (moved.length) html += '<ul class="chg">' + moved.slice(0, 12).map((t) => '<li><button class="chip" data-go="' + t.id + '">' + D.esc(t.t) + '</button> ' + D.esc(stOf(P[t.id].st)) + ' → <b>' + D.esc(stOf(t.st)) + '</b></li>').join('') + (moved.length > 12 ? '<li class="muted">그 밖 ' + (moved.length - 12) + '개</li>' : '') + '</ul>';
+    if (qadd) html += '<p class="muted">질문 ' + qadd + '개를 더했습니다.</p>';
+    if (!html) html = '<p class="muted">질문 칸의 확인 정도만 바뀌었습니다.</p>';
+  }
+  document.getElementById('chg').innerHTML = html;
+  mark(); panel();
+}
+function chip(t) { const m = M[cur], a = m.axOf[t.ax]; return '<button class="chip" data-go="' + t.id + '"><i style="background:var(--k' + a.k + ')"></i>' + D.esc(t.t) + '</button>'; }
+function mark() {
+  svg.querySelectorAll('.node').forEach((g) => { g.classList.toggle('sel', g.dataset.id === sel); });
+  svg.classList.toggle('has-sel', !!sel);
+  if (sel && M[cur].byId[sel]) { const on = new Set([sel].concat(M[cur].byId[sel].isDec ? [] : M[cur].byId[sel].rel)); svg.querySelectorAll('.node').forEach((g) => g.classList.toggle('on', on.has(g.dataset.id))); svg.querySelectorAll('.edge').forEach((x) => x.classList.toggle('on', x.dataset.a === sel || x.dataset.b === sel)); }
+}
+function panel() {
+  const box = document.getElementById('topic');
+  const n = sel && M[cur].byId[sel];
+  if (!n) { box.innerHTML = '<h2>주제를 눌러 보세요</h2><p class="muted">원을 누르면 그 주제로 확인하려던 질문과, 판마다 어디까지 확인됐는지가 나옵니다.</p>'; return; }
+  if (n.isDec) { const feed = M[cur].topics.filter((t) => t.dec.includes(n.id)); box.innerHTML = '<h2>정할 것 · ' + D.esc(n.full) + '</h2><p class="muted">이 결정에 쓰는 주제 ' + feed.length + '개</p><div class="chips">' + feed.map(chip).join('') + '</div>'; return; }
+  const a = M[cur].axOf[n.ax];
+  const tl = R.map((r, i) => { const t = r.topics.find((x) => x.id === n.id); return '<span class="' + (t ? 's' + ({ '확인됨': 2, '부분': 1 }[t.st] || 0) : '') + (i === cur ? ' cur' : '') + '" title="' + r.rev + '판"></span>'; }).join('');
+  const cls = { '확인됨': 'ok', '부분': 'half', '안 됨': 'none' };
+  box.innerHTML = '<h2><span style="color:var(--k' + a.k + ')">' + D.esc(a.name) + '</span> · ' + D.esc(n.t) + '</h2><p class="muted">' + D.esc(n.full) + '</p>'
+    + '<p class="muted">처음 나온 판: ' + first[n.id] + '판 · 중요도 ' + n.imp + '/5 · 지금 <span class="st ' + cls[n.st] + '">' + D.esc(n.st) + '</span></p>'
+    + '<div class="tl" aria-label="판마다 확인 정도">' + tl + '</div><p class="muted" style="font-size:11px">칸 하나가 한 판 (회색 아직 · 노랑 부분 · 초록 확인됨)</p>'
+    + '<ul class="qs">' + n.must.map((q, i) => '<li><span class="st ' + cls[n.mst[i]] + '">' + (n.mst[i] === '안 됨' ? '아직' : D.esc(n.mst[i])) + '</span><span>' + D.esc(q) + '</span></li>').join('') + '</ul>'
+    + (n.rel.length ? '<p class="muted" style="margin-top:10px">같이 확인할 주제</p><div class="chips">' + n.rel.map((id) => chip(M[cur].byId[id])).join('') + '</div>' : '');
+}
+function go(i) { cur = Math.max(0, Math.min(R.length - 1, i)); draw(); }
+rng.addEventListener('input', () => { stop(); go(+rng.value); });
+document.getElementById('prev').onclick = () => { stop(); go(cur - 1); };
+document.getElementById('next').onclick = () => { stop(); go(cur + 1); };
+function stop() { if (timer) { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ 재생'; } }
+document.getElementById('play').onclick = () => {
+  if (timer) return stop();
+  if (cur >= R.length - 1) go(0);
+  document.getElementById('play').textContent = '■ 멈춤';
+  timer = setInterval(() => { if (cur >= R.length - 1) return stop(); go(cur + 1); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1600 : 900);
+};
+const pick = (id) => { sel = sel === id ? null : id; mark(); panel(); };
+svg.addEventListener('click', (e) => { const g = e.target.closest('.node'); pick(g ? g.dataset.id : null); });
+svg.addEventListener('keydown', (e) => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.id); } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { sel = b.dataset.go; mark(); panel(); } });
+document.addEventListener('keydown', (e) => { if (e.target === rng) return; if (e.key === 'ArrowLeft') { stop(); go(cur - 1); } if (e.key === 'ArrowRight') { stop(); go(cur + 1); } });
+draw();
+})();
+</script>
+</body></html>
